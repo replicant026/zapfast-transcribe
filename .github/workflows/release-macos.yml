@@ -3,7 +3,7 @@ name: macOS release
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
+  workflow_call:
     inputs:
       tag:
         description: Existing release tag, for example v0.22.1

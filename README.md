@@ -25,6 +25,10 @@ available while staying up to date with the `main` branch of `crmne/zapfast` .
 > upstream project come from upstream and **do not include transcription**.
 > To use it, build this fork (see [Install](#install)).
 
+The interface is available in English, Chinese (Simplified and Traditional),
+Dutch, French, German, Indonesian, Italian, Javanese, Polish, Portuguese
+(Brazil and Portugal), Russian, Spanish, Sundanese, and Turkish.
+
 <picture>
 
     <img src="docs/voice-transcript-light.png" alt="ZapFast showing a conversation with an attachment, voice messages, reactions, a quoted reply, link preview and transcribe function">
@@ -79,9 +83,6 @@ Transcription needs Microsoft's ONNX Runtime library at runtime.
 | **Desktop controls** | Keyboard shortcuts, text selection across messages, tray icon and notifications. |
 | **Themes** | Light, dark, system appearance, or custom colours. |
 | **Privacy** | Hide locked chats behind a code, or the whole window behind an app lock. |
-
-The interface is available in English, Chinese (Simplified and Traditional), French, 
-German, Indonesian, Italian, Portuguese (Brazil), Russian, Spanish, and Turkish.
 
 ## Install
 

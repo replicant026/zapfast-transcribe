@@ -3,12 +3,19 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, for example v0.22.1
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
   # Baked into the binary by settings.rs; releases built without the
   # secret simply ship keyless and the picker asks for one.
   ZAPFAST_GIPHY_KEY: ${{ secrets.ZAPFAST_GIPHY_KEY || secrets.FASTSAPP_GIPHY_KEY }}
@@ -20,11 +27,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
       - name: Require the release commit on main
         run: |
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag." >&2
+            exit 1
+          fi
           git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
             echo "Release tags must point to a commit already on origin/main." >&2
             exit 1
           fi
@@ -32,6 +44,8 @@ jobs:
   build:
     name: build (${{ matrix.target }})
     needs: release-source
+    # A missing Linux package must not prevent the Windows release.
+    continue-on-error: ${{ startsWith(matrix.os, 'ubuntu') }}
     permissions:
       contents: read
       id-token: write
@@ -58,7 +72,7 @@ jobs:
       matrix:
         # v0.21.3 is Windows-only for this fork. Keep the full matrix for
         # later releases once their ONNX Runtime platform builds are ready.
-        include: ${{ fromJSON(github.ref_name == 'v0.21.3' && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc"},{"os":"windows-latest","target":"aarch64-pc-windows-msvc"}]' || '[{"os":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","container":"ubuntu:24.04"},{"os":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","container":"ubuntu:24.04"},{"os":"windows-latest","target":"x86_64-pc-windows-msvc"},{"os":"windows-latest","target":"aarch64-pc-windows-msvc"}]') }}
+        include: ${{ fromJSON((inputs.tag || github.ref_name) == 'v0.21.3' && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc"},{"os":"windows-latest","target":"aarch64-pc-windows-msvc"}]' || '[{"os":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","container":"ubuntu:24.04"},{"os":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","container":"ubuntu:24.04"},{"os":"windows-latest","target":"x86_64-pc-windows-msvc"},{"os":"windows-latest","target":"aarch64-pc-windows-msvc"}]') }}
     steps:
       # Before checkout and rustup: the bare image has no curl, git or
       # certificates. Steps run as root, without sudo.
@@ -71,11 +85,13 @@ jobs:
             libxkbcommon-dev libwayland-dev libgl1-mesa-dev libasound2-dev \
             libpipewire-0.3-dev clang libclang-dev cmake perl
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - name: Check release version
         shell: bash
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$RELEASE_TAG" = "v$version"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -113,7 +129,7 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          name="zapfast-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          name="zapfast-${RELEASE_TAG}-${{ matrix.target }}"
           mkdir -p "dist/$name"
           if [ "${{ runner.os }}" = "Windows" ]; then
             cp "target/${{ matrix.target }}/release/zapfast.exe" "dist/$name/"
@@ -150,7 +166,7 @@ jobs:
           Copy-Item "target\$target\release\zapfast.exe", README.md, LICENSE, THIRD-PARTY-NOTICES.md, `
             packaging\windows\zapfast-installer.txt $payload
           $packageTarget = if ($target.StartsWith("aarch64")) { "windows-arm64" } else { "windows-amd64" }
-          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $version = $env:RELEASE_TAG.TrimStart("v")
           native-packages build --version $version --target $packageTarget `
             --defer-recipes --output "$env:RUNNER_TEMP\windows-packages"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -174,8 +190,9 @@ jobs:
 
   macos:
     name: macOS universal app
-    if: github.ref_name != 'v0.21.3'
+    if: (inputs.tag || github.ref_name) != 'v0.21.3'
     needs: release-source
+    continue-on-error: true
     permissions:
       contents: read
       id-token: write
@@ -191,6 +208,8 @@ jobs:
       APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -221,7 +240,7 @@ jobs:
 
       - name: App bundle
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           mkdir -p dist/macos-input
           bash packaging/macos/bundle.sh universal/zapfast dist/macos-input/ZapFast.app "$version"
           cp README.md LICENSE THIRD-PARTY-NOTICES.md dist/macos-input/
@@ -229,12 +248,12 @@ jobs:
       - name: Package, sign and notarize macOS app
         run: |
           native-packages build \
-            --version "${GITHUB_REF_NAME#v}" --target macos-universal --defer-recipes \
+            --version "${RELEASE_TAG#v}" --target macos-universal --defer-recipes \
             --output "$RUNNER_TEMP/macos-packages"
           cp "$RUNNER_TEMP/macos-packages/packages/macos-universal/dmg/"*.dmg dist/
 
       - name: Verify the notarized release app
-        run: bash packaging/macos/verify.sh "dist/zapfast-${GITHUB_REF_NAME}-macos-universal.dmg"
+        run: bash packaging/macos/verify.sh "dist/zapfast-${RELEASE_TAG}-macos-universal.dmg"
 
       - name: Attest macOS package
         uses: crmne/native-packages/.github/actions/attest@76cc4b13f7d7cb02bfe69d520b90623bfe9c1f51 # v0.16.1
@@ -251,7 +270,8 @@ jobs:
   # builds from source on its own machines, from the manifest beside it.
   flatpak:
     name: Flatpak bundle
-    if: github.ref_name != 'v0.21.3'
+    if: (inputs.tag || github.ref_name) != 'v0.21.3'
+    continue-on-error: true
     permissions:
       contents: read
       id-token: write
@@ -263,18 +283,20 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: actions/download-artifact@v8
         with:
           name: x86_64-unknown-linux-gnu
           path: dist
       - name: Unpack the Linux build
         run: |
-          tar xzf dist/zapfast-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz -C packaging/flatpak
-          mv packaging/flatpak/zapfast-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu packaging/flatpak/built
+          tar xzf "dist/zapfast-${RELEASE_TAG}-x86_64-unknown-linux-gnu.tar.gz" -C packaging/flatpak
+          mv "packaging/flatpak/zapfast-${RELEASE_TAG}-x86_64-unknown-linux-gnu" packaging/flatpak/built
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           manifest-path: packaging/flatpak/rocks.zapfast.ZapFast.bundle.yml
-          bundle: zapfast-${{ github.ref_name }}-x86_64.flatpak
+          bundle: zapfast-${{ inputs.tag || github.ref_name }}-x86_64.flatpak
           cache: false
           upload-artifact: false
       - name: Attest Flatpak bundle
@@ -289,11 +311,9 @@ jobs:
 
   publish:
     name: GitHub release
-    needs: [build, macos, flatpak]
+    needs: [release-source, build, macos, flatpak]
     if: >-
-      always() && needs.build.result == 'success' &&
-      (github.ref_name == 'v0.21.3' ||
-      (needs.macos.result == 'success' && needs.flatpak.result == 'success'))
+      always() && !cancelled() && needs.release-source.result == 'success'
     runs-on: ubuntu-latest
     environment: release-signing
     permissions:
@@ -301,11 +321,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: dist
           merge-multiple: true
+      - name: Require a Windows package
+        run: |
+          shopt -s nullglob
+          packages=(dist/*-pc-windows-msvc.zip)
+          if (( ${#packages[@]} == 0 )); then
+            echo "No Windows package was produced; refusing to publish." >&2
+            exit 1
+          fi
       - uses: ruby/setup-ruby@a0102e0972be65f351c307e2d64b9314a57c8073 # v1
         with:
           ruby-version: '4.0'
@@ -322,31 +351,32 @@ jobs:
       # prerelease without them gets a short placeholder.
       - name: Release notes
         run: |
-          notes="packaging/release-notes/${GITHUB_REF_NAME}.md"
+          notes="packaging/release-notes/${RELEASE_TAG}.md"
           if [ -f "$notes" ]; then
             cp "$notes" release-notes.md
-          elif [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            echo "Prerelease build of ZapFast ${GITHUB_REF_NAME}." > release-notes.md
+          elif [[ "$RELEASE_TAG" == *-* ]]; then
+            echo "Prerelease build of ZapFast ${RELEASE_TAG}." > release-notes.md
           else
             echo "::error::Write $notes and push it before tagging a stable release."
             exit 1
           fi
       - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: dist/*
-          name: ZapFast ${{ github.ref_name }}
+          name: ZapFast ${{ inputs.tag || github.ref_name }}
           body_path: release-notes.md
           generate_release_notes: false
-          draft: ${{ contains(github.ref_name, '-') }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          make_latest: ${{ !contains(github.ref_name, '-') }}
+          draft: ${{ contains(inputs.tag || github.ref_name, '-') }}
+          prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
+          make_latest: ${{ !contains(inputs.tag || github.ref_name, '-') }}
 
   packaging:
     permissions:
       contents: write
-    if: github.repository == 'crmne/zapfast' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    if: github.repository == 'crmne/zapfast' && startsWith(inputs.tag || github.ref_name, 'v') && !contains(inputs.tag || github.ref_name, '-')
     needs: publish
     uses: ./.github/workflows/packaging.yml
     with:
-      version: ${{ github.ref_name }}
+      version: ${{ inputs.tag || github.ref_name }}
     secrets: inherit

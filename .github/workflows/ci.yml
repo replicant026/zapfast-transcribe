@@ -2,8 +2,8 @@ name: CI
 
 # Pull requests run Linux only: the account's 20 hosted runners are shared
 # by every repository, and a full matrix per push to a pull request kept
-# them all busy for hours (2026-10-26). macOS, Windows, Ubuntu 24.04 and the
-# other Nix systems run on main, so a platform break shows there before a
+# them all busy for hours (2026-10-26). Windows, Ubuntu 24.04 and the
+# Linux Nix package run on main, so a platform break shows there before a
 # release tag. Changes to documentation alone skip the build entirely; the
 # required `policy` check lives in policy.yml so it still reports on them.
 on:
@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -98,25 +98,6 @@ jobs:
         run: mbx test --locked --all-targets
       - name: Tests (all features)
         run: mbx test --locked --all-targets --all-features
-      - name: Build macOS demo
-        if: runner.os == 'macOS'
-        run: mbx build --locked --features demo
-      - name: macOS window smoke test
-        if: runner.os == 'macOS'
-        timeout-minutes: 3
-        run: |
-          target/debug/zapfast --demo --demo-shot "$RUNNER_TEMP/zapfast-content.png" --demo-shot-delay 8000 &
-          demo_pid=$!
-          sleep 6
-          screencapture -x "$RUNNER_TEMP/zapfast-window.png" || true
-          wait "$demo_pid"
-          test -s "$RUNNER_TEMP/zapfast-content.png"
-      - name: macOS preview
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v7
-        with:
-          name: macos-preview
-          path: ${{ runner.temp }}/zapfast-*.png
 
   # Linux releases build in Ubuntu 24.04 because the bundled ONNX Runtime
   # needs newer glibc and libstdc++ symbols for local transcription.
@@ -138,34 +119,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --locked
 
-  windows-arm64:
-    name: compile (Windows arm64)
-    if: github.event_name != 'pull_request'
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-pc-windows-msvc
-      - run: rustup target add aarch64-pc-windows-msvc
-      - uses: jdx/mr-boxington-action@v1
-        with:
-          cache-generation: windows-arm64-v1
-      - run: mbx check --locked --all-targets --all-features --target aarch64-pc-windows-msvc
-
   nix:
     name: Nix package (${{ matrix.system }})
     runs-on: ${{ matrix.os }}
-    # Uncached, aarch64-darwin takes about 53 minutes, Linux about 22.
+    # Uncached Linux builds take about 22 minutes.
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","system":"x86_64-linux"}]' || '[{"os":"ubuntu-latest","system":"x86_64-linux"},{"os":"ubuntu-24.04-arm","system":"aarch64-linux"},{"os":"macos-latest","system":"aarch64-darwin"}]') }}
+        include:
+          - os: ubuntu-latest
+            system: x86_64-linux
     steps:
       - uses: actions/checkout@v7
-      # Frees disk space on Ubuntu runners; macOS runners have enough.
+      # Frees disk space on Ubuntu runners.
       - uses: wimpysworld/nothing-but-nix@v12
         if: runner.os == 'Linux'
       - uses: cachix/install-nix-action@v32

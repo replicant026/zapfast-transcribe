@@ -232,10 +232,6 @@ foreach ($handler in $registered) {
   }
 }
 
-# 8. The Windows on ARM package builds.
-Msi "0.18.1" "arm64" | Out-Null
-Check $true "the arm64 MSI builds"
-
 # A passing run fails if the machine is not left as it was found.
 $unrestored = @(Restore)
 $unrestored | ForEach-Object { Write-Host "FAILED: $_" }

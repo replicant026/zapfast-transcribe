@@ -25,7 +25,7 @@ Source0:        https://github.com/crmne/zapfast/archive/refs/tags/v%{version}.t
 # carry them back.
 %global debug_package %{nil}
 
-ExclusiveArch:  x86_64 aarch64
+ExclusiveArch:  x86_64
 BuildRequires:  rust >= 1.98
 BuildRequires:  cargo
 BuildRequires:  cmake

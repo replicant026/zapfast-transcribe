@@ -22,7 +22,6 @@ HERE = Path(__file__).resolve().parent
 TEMPLATES = sorted(HERE.glob("*.yaml.in"))
 INSTALLERS = {
     "X64_SHA256": "zapfast-{tag}-x86_64-pc-windows-msvc.msi",
-    "ARM64_SHA256": "zapfast-{tag}-aarch64-pc-windows-msvc.msi",
 }
 
 

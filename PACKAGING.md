@@ -1,7 +1,7 @@
 # Packaging
 
 [`native-packages.yaml`](native-packages.yaml) is the packaging configuration:
-it pins the shared CLI and nFPM versions and declares Linux amd64/arm64 inputs,
+it pins the shared CLI and nFPM versions and declares Linux amd64 inputs,
 DEB/RPM/Arch/AppImage contents, dependencies, recipe templates and downstream repositories.
 Application assets and native recipes stay in `packaging/`.
 
@@ -14,8 +14,8 @@ Existing release files keep their original names.
 ```sh
 gem install native-packages --version 0.14.1
 native-packages validate
-native-packages doctor --target linux-amd64 --target linux-arm64
-native-packages build --release v1.2.3 --target linux-amd64 --target linux-arm64
+native-packages doctor --target linux-amd64
+native-packages build --release v1.2.3 --target linux-amd64
 ```
 
 Replace `v1.2.3` with an existing stable application release. Local use also
@@ -23,7 +23,7 @@ requires nFPM 2.47.0, `bsdtar`, `readelf` and, for the AppImage,
 `mksquashfs` (squashfs-tools); AUR generation needs `makepkg`
 or Docker. CI installs its tooling. To package local release archives, put
 every configured input and recipe asset under `dist/`, then run
-`native-packages build --version 1.2.3 --target linux-amd64 --target linux-arm64`. Outputs go to
+`native-packages build --version 1.2.3 --target linux-amd64`. Outputs go to
 `dist/packages/1.2.3`; use `--output` for a fresh destination when rebuilding.
 
 Stable tags run the existing native build jobs first. After binaries and
@@ -40,14 +40,13 @@ native-packages repositories
 native-packages status --offline
 ```
 
-For applications with configured AUR or Homebrew destinations, stage the
+For applications with configured AUR destinations, stage the
 recipes with `native-packages stage TARGET dist/packages/1.2.3/recipes`,
 inspect `native-packages diff TARGET`, run native package validation, and
 publish with `native-packages publish TARGET`. These destinations use ignored
 managed Git clones, recorded in this application's YAML configuration.
 AUR automation needs `PUBLISH_AUR=true`, `AUR_SSH_KEY` and `AUR_KNOWN_HOSTS`;
-Homebrew automation needs `PUBLISH_HOMEBREW=true` and
-`HOMEBREW_TAP_GITHUB_TOKEN`. Enable only configured destinations.
+Enable only configured destinations.
 
 The native macOS configuration, Windows and Flatpak build steps remain responsible
 for their native artifacts. Additional nFPM formats require suitable platform
@@ -95,8 +94,8 @@ entitlement in its initial signature so native-packages preserves it when signin
 with Developer ID. After notarization, `verify.sh` mounts the final DMG and checks
 its ticket, Gatekeeper acceptance, both architectures, and microphone metadata.
 
-The macOS release job builds the app first, then uses
-`native-packages.yaml` and `packaging/macos/dmg.rb` to package it.
+macOS builds and releases are no longer run by CI. Manual packaging uses
+`native-packages.yaml` and `packaging/macos/dmg.rb` with a prepared app.
 The shared gem signs its owned input copy, notarizes the DMG, staples and validates
 Apple's ticket, and only then records final checksums. Configure these repository
 secrets, which the job exposes as environment variables:
@@ -131,13 +130,12 @@ runtime-loaded Wayland, X11 and EGL libraries as well as ALSA
 before and after the 64-bit time transition) and libpipewire
 (`libpipewire-0.3-0t64 | libpipewire-0.3-0`, `pipewire-libs`). Sound goes to
 PipeWire or PulseAudio directly, so ALSA's PulseAudio plugin is not needed.
-Packaging CI builds both architectures from the published v0.13.1 fixture on
+Packaging CI uses the x86_64 architecture from the published v0.13.1 fixture on
 PRs; release runs use their own tag. Clean Ubuntu, Debian and Fedora containers
 install and remove each package, check GUI libraries loaded with `dlopen`, and
 verify desktop and theme assets. Run the same check locally with
-`bash packaging/test-install.sh ubuntu:24.04 /path/to/native-packages-output`. The macOS job selects `macos-universal`
-from the same configuration with `--defer-recipes`, leaving Linux inputs and AUR
-recipe generation to the Linux packaging job after release assets exist.
+`bash packaging/test-install.sh ubuntu:24.04 /path/to/native-packages-output`.
+Linux inputs and AUR recipes are processed after release assets exist.
 
 ## Windows installer
 
@@ -146,6 +144,10 @@ package, `zapfast-vX.Y.Z-<target>.msi`, built by native-packages from
 `packaging/windows/zapfast.wxs` (`packaging/windows/msi.rb`). Releases up to
 0.20.1 also shipped an Inno Setup program (`-setup.exe`); it is gone, because
 the package is the one winget's manifests install, and the one signed and tested.
+
+The portable ZIP is named `zapfast-vX.Y.Z-x86_64-pc-windows-portable.zip`.
+An identical `-x86_64-pc-windows-msvc.zip` is also published for existing
+portable installations that use the older name to update.
 
 The package takes over a copy the Inno Setup program installed: it installs
 into that folder, removes Inno's uninstaller and its Settings > Apps entry, and

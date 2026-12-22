@@ -6,7 +6,6 @@ image=${1:?Supply an Ubuntu, Debian, Fedora or openSUSE container image}
 packages=$(realpath "${2:?Supply a native-packages output directory}")
 case "$(uname -m)" in
   x86_64) target=linux-amd64 ;;
-  aarch64) target=linux-arm64 ;;
   *) echo 'Unsupported test architecture' >&2; exit 1 ;;
 esac
 case "$image" in

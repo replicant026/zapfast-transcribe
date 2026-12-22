@@ -149,16 +149,6 @@ targets:
     native:
       command: [ruby, packaging/windows/msi.rb, '@PAYLOAD@', '@PACKAGE@', '@VERSION@']
       output: 'zapfast-@TAG@-x86_64-pc-windows-msvc.msi'
-  windows-arm64:
-    platform: windows
-    arch: arm64
-    formats: [msi]
-    input:
-      kind: directory
-      local: dist/windows-input-aarch64-pc-windows-msvc
-    native:
-      command: [ruby, packaging/windows/msi.rb, '@PAYLOAD@', '@PACKAGE@', '@VERSION@']
-      output: 'zapfast-@TAG@-aarch64-pc-windows-msvc.msi'
   linux-amd64:
     platform: linux
     arch: amd64
@@ -172,19 +162,6 @@ targets:
     input:
       local: dist/zapfast-v@VERSION@-x86_64-unknown-linux-gnu.tar.gz
       release_asset: zapfast-v@VERSION@-x86_64-unknown-linux-gnu.tar.gz
-  linux-arm64:
-    platform: linux
-    arch: arm64
-    libc: glibc
-    compiler_target: aarch64-unknown-linux-gnu
-    formats:
-    - deb
-    - rpm
-    - archlinux
-    - appimage
-    input:
-      local: dist/zapfast-v@VERSION@-aarch64-unknown-linux-gnu.tar.gz
-      release_asset: zapfast-v@VERSION@-aarch64-unknown-linux-gnu.tar.gz
 release:
   repository: crmne/zapfast
   checksums: checksums.txt
@@ -193,19 +170,12 @@ assets:
   AMD64:
     file: zapfast-v@VERSION@-x86_64-unknown-linux-gnu.tar.gz
     local: dist/zapfast-v@VERSION@-x86_64-unknown-linux-gnu.tar.gz
-  ARM64:
-    file: zapfast-v@VERSION@-aarch64-unknown-linux-gnu.tar.gz
-    local: dist/zapfast-v@VERSION@-aarch64-unknown-linux-gnu.tar.gz
-  MACOS:
-    file: zapfast-v@VERSION@-macos-universal.dmg
-    local: dist/zapfast-v@VERSION@-macos-universal.dmg
   SOURCE:
     file: zapfast-@VERSION@.tar.gz
     url: https://github.com/crmne/zapfast/archive/refs/tags/v@VERSION@.tar.gz
     checksummed: false
     local: dist/zapfast-@VERSION@.tar.gz
 templates:
-  homebrew/zapfast.rb: packaging/homebrew/zapfast.rb.in
   arch/zapfast/PKGBUILD: packaging/arch/zapfast/PKGBUILD.in
   arch/zapfast/zapfast.install: packaging/arch/zapfast.install
   arch/zapfast-bin/PKGBUILD: packaging/arch/zapfast-bin/PKGBUILD.in
@@ -213,16 +183,6 @@ templates:
   arch/zapfast-git/PKGBUILD: packaging/arch/zapfast-git/PKGBUILD.in
   arch/zapfast-git/zapfast-git.install: packaging/arch/zapfast.install
 repositories:
-  homebrew:
-    url: https://github.com/crmne/homebrew-tap.git
-    push_url: https://github.com/crmne/homebrew-tap.git
-    branch: main
-    package_path: Casks
-    files:
-      homebrew/zapfast.rb: Casks/zapfast.rb
-    version_file: Casks/zapfast.rb
-    version_pattern: 'version "([^"]+)"'
-    publish: push
   aur-source:
     group: aur
     url: https://aur.archlinux.org/zapfast.git

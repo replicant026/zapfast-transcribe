@@ -9,8 +9,8 @@ on:
         description: Existing release tag, for example v0.22.1
         required: true
         type: string
-      macos_only:
-        description: Build and attach only the macOS package
+      portable_alias_only:
+        description: Add the portable ZIP name to an existing release
         default: false
         type: boolean
 
@@ -27,7 +27,6 @@ env:
 jobs:
   release-source:
     name: tag is on main
-    if: ${{ !inputs.macos_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -48,6 +47,7 @@ jobs:
 
   build:
     name: build (${{ matrix.target }})
+    if: ${{ !inputs.portable_alias_only }}
     needs: release-source
     # A missing Linux package must not prevent the Windows release.
     continue-on-error: ${{ startsWith(matrix.os, 'ubuntu') }}
@@ -75,9 +75,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # v0.21.3 is Windows-only for this fork. Keep the full matrix for
-        # later releases once their ONNX Runtime platform builds are ready.
-        include: ${{ fromJSON((inputs.tag || github.ref_name) == 'v0.21.3' && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc"},{"os":"windows-latest","target":"aarch64-pc-windows-msvc"}]' || '[{"os":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","container":"ubuntu:24.04"},{"os":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-gnu","container":"ubuntu:24.04"},{"os":"windows-latest","target":"x86_64-pc-windows-msvc"},{"os":"windows-latest","target":"aarch64-pc-windows-msvc"}]') }}
+        # v0.21.3 is Windows-only for this fork.
+        include: ${{ fromJSON((inputs.tag || github.ref_name) == 'v0.21.3' && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc"}]' || '[{"os":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","container":"ubuntu:24.04"},{"os":"windows-latest","target":"x86_64-pc-windows-msvc"}]') }}
     steps:
       # Before checkout and rustup: the bare image has no curl, git or
       # certificates. Steps run as root, without sudo.
@@ -148,7 +147,9 @@ jobs:
           fi
           cd dist
           if [ "${{ runner.os }}" = "Windows" ]; then
-            7z a "$name.zip" "$name"
+            7z a "zapfast-${RELEASE_TAG}-x86_64-pc-windows-portable.zip" "$name"
+            # Older portable installations look for the MSVC-named archive.
+            cp "zapfast-${RELEASE_TAG}-x86_64-pc-windows-portable.zip" "$name.zip"
           else
             tar czf "$name.tar.gz" "$name"
           fi
@@ -170,7 +171,7 @@ jobs:
           New-Item -ItemType Directory -Force $payload | Out-Null
           Copy-Item "target\$target\release\zapfast.exe", README.md, LICENSE, THIRD-PARTY-NOTICES.md, `
             packaging\windows\zapfast-installer.txt $payload
-          $packageTarget = if ($target.StartsWith("aarch64")) { "windows-arm64" } else { "windows-amd64" }
+          $packageTarget = "windows-amd64"
           $version = $env:RELEASE_TAG.TrimStart("v")
           native-packages build --version $version --target $packageTarget `
             --defer-recipes --output "$env:RUNNER_TEMP\windows-packages"
@@ -252,13 +253,28 @@ jobs:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: ${{ !inputs.portable_alias_only }}
         with:
           path: dist
           merge-multiple: true
+      - name: Prepare the portable ZIP for an existing release
+        if: inputs.portable_alias_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP" --pattern checksums.txt
+          while read -r digest file; do
+            file="${file#\*}"
+            [[ "$digest" =~ ^[a-fA-F0-9]{64}$ && "$file" =~ ^[a-zA-Z0-9._-]+$ ]] || exit 1
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir dist --pattern "$file"
+          done < "$RUNNER_TEMP/checksums.txt"
+          cp "dist/zapfast-${RELEASE_TAG}-x86_64-pc-windows-msvc.zip" \
+            "dist/zapfast-${RELEASE_TAG}-x86_64-pc-windows-portable.zip"
       - name: Require a Windows package
         run: |
           shopt -s nullglob
-          packages=(dist/*-pc-windows-msvc.zip)
+          packages=(dist/*-x86_64-pc-windows-portable.zip)
           if (( ${#packages[@]} == 0 )); then
             echo "No Windows package was produced; refusing to publish." >&2
             exit 1
@@ -278,6 +294,7 @@ jobs:
       # generated summary. A stable tag without them stops here; a
       # prerelease without them gets a short placeholder.
       - name: Release notes
+        if: ${{ !inputs.portable_alias_only }}
         run: |
           notes="packaging/release-notes/${RELEASE_TAG}.md"
           if [ -f "$notes" ]; then
@@ -289,6 +306,7 @@ jobs:
             exit 1
           fi
       - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        if: ${{ !inputs.portable_alias_only }}
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           files: dist/*
@@ -298,24 +316,20 @@ jobs:
           draft: ${{ contains(inputs.tag || github.ref_name, '-') }}
           prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
           make_latest: ${{ !contains(inputs.tag || github.ref_name, '-') }}
+      - name: Upload the portable ZIP and updated checksums
+        if: inputs.portable_alias_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "dist/zapfast-${RELEASE_TAG}-x86_64-pc-windows-portable.zip"
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/checksums.txt dist/checksums.txt.sig
 
   packaging:
     permissions:
       contents: write
-    if: github.repository == 'crmne/zapfast' && startsWith(inputs.tag || github.ref_name, 'v') && !contains(inputs.tag || github.ref_name, '-')
+    if: github.repository == 'crmne/zapfast' && !inputs.portable_alias_only && startsWith(inputs.tag || github.ref_name, 'v') && !contains(inputs.tag || github.ref_name, '-')
     needs: publish
     uses: ./.github/workflows/packaging.yml
     with:
       version: ${{ inputs.tag || github.ref_name }}
-    secrets: inherit
-
-  macos-only:
-    if: github.event_name == 'workflow_dispatch' && inputs.macos_only
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/release-macos.yml
-    with:
-      tag: ${{ inputs.tag }}
     secrets: inherit

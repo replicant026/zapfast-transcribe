@@ -26,22 +26,31 @@ env:
 
 jobs:
   release-source:
-    name: tag is on main
+    name: tag is on its release branch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
-      - name: Require the release commit on main
+      - name: Require the release commit on main or its matching fork branch
         run: |
           if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "Invalid release tag." >&2
             exit 1
           fi
-          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
-          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
-            echo "Release tags must point to a commit already on origin/main." >&2
+          release_branch="${RELEASE_TAG#v}-w-transcribe"
+          git fetch --no-tags origin \
+            "refs/heads/$release_branch:refs/remotes/origin/$release_branch"
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main || true
+          on_main=false
+          if git show-ref --verify --quiet refs/remotes/origin/main \
+            && git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            on_main=true
+          fi
+          if [[ "$on_main" != true ]] \
+            && ! git merge-base --is-ancestor HEAD "refs/remotes/origin/$release_branch"; then
+            echo "Release tags must point to a commit on main or $release_branch." >&2
             exit 1
           fi
 
@@ -277,7 +286,7 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           files: dist/*
-          name: ZapFast ${{ inputs.tag || github.ref_name }}
+          name: ZapFast Transcribe ${{ inputs.tag || github.ref_name }}
           body_path: release-notes.md
           generate_release_notes: false
           prerelease: ${{ contains(github.ref_name, '-') }}

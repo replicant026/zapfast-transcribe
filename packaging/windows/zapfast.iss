@@ -7,7 +7,7 @@
 ;   iscc /DVersion=0.1.0 /DArch=x86_64 /DBinary=...\zapfast.exe ^
 ;        /DOutputDir=dist packaging\windows\zapfast.iss
 ;
-; Arch matches the Rust target: x86_64 or aarch64. Installation uses the
+; Arch matches the Rust target: x86_64. Installation uses the
 ; current user's Programs folder and does not need administrator rights.
 ; Updates close a running copy before replacing it.
 
@@ -15,7 +15,7 @@
   #error Version must be defined on the ISCC command line
 #endif
 #ifndef Arch
-  #error Arch must be defined on the ISCC command line (x86_64 or aarch64)
+  #error Arch must be defined on the ISCC command line (x86_64)
 #endif
 #ifndef NumericVersion
   #define NumericVersion Version
@@ -26,11 +26,7 @@
 #ifndef OutputDir
   #error OutputDir must be defined on the ISCC command line
 #endif
-#if Arch == "aarch64"
-  #define InnoArch "arm64"
-#else
-  #define InnoArch "x64compatible"
-#endif
+#define InnoArch "x64compatible"
 
 #define AppName "ZapFast Transcribe"
 #define AppExeName "zapfast.exe"

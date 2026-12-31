@@ -26,8 +26,9 @@ available while staying up to date with the `main` branch of `crmne/zapfast` .
 > To use it, build this fork (see [Install](#install)).
 
 The interface is available in English, Chinese (Simplified and Traditional),
-Dutch, French, German, Indonesian, Italian, Javanese, Polish, Portuguese
-(Brazil and Portugal), Russian, Spanish, Sundanese, and Turkish.
+Arabic, Czech, Dutch, French, German, Hebrew, Indonesian, Italian, Javanese,
+Polish, Portuguese (Brazil and Portugal), Russian, Spanish, Sundanese, Turkish,
+and Ukrainian.
 
 <picture>
 

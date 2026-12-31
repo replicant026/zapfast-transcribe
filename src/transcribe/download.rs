@@ -49,7 +49,7 @@ pub(super) fn ensure(
                 attempt.follow()
             }
         }));
-    if let Some(proxy) = crate::proxy::reqwest_proxy() {
+    if let Ok(Some(proxy)) = crate::proxy::reqwest_proxy() {
         builder = builder.proxy(proxy);
     }
     let client = builder

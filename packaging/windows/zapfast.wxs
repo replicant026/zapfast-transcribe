@@ -22,15 +22,15 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
   xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package
-    Name="ZapFast"
+    Name="ZapFast Transcribe"
     Manufacturer="Carmine Paolino"
     Version="$(Version)"
-    UpgradeCode="{AC7FEAEC-54FA-4A71-95A5-532EE484B6A9}"
+    UpgradeCode="{B5D861E5-BA8E-47D0-9C19-65AEBF71C948}"
     Scope="perUser"
     Compressed="yes"
     Language="1033">
     <!-- Never change the UpgradeCode: it ties every version together. -->
-    <SummaryInformation Description="ZapFast" Manufacturer="Carmine Paolino" />
+    <SummaryInformation Description="ZapFast Transcribe" Manufacturer="Carmine Paolino" />
     <MajorUpgrade
       Schedule="afterInstallInitialize"
       AllowSameVersionUpgrades="yes"
@@ -53,21 +53,21 @@
     -->
     <Property Id="REINSTALLMODE" Value="amus" />
 
-    <!-- An earlier MSI install, wherever it went. -->
+    <!-- An earlier fork MSI install, wherever it went. -->
     <Property Id="ZAPFASTFOLDER">
-      <RegistrySearch Id="PreviousFolder" Root="HKCU" Key="Software\ZapFast"
+      <RegistrySearch Id="PreviousFolder" Root="HKCU" Key="Software\ZapFastTranscribe"
         Name="InstallFolder" Type="directory" />
     </Property>
-    <!-- A copy installed by the Inno Setup installer (its AppId). -->
+    <!-- A copy installed by this fork's Inno Setup installer (its AppId). -->
     <Property Id="INNOFOLDER">
       <RegistrySearch Id="InnoAppPath" Root="HKCU"
         Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\{F2512314-384A-4002-9933-AB840FD01639}_is1"
         Name="Inno Setup: App Path" Type="directory" />
     </Property>
-    <!-- The desktop shortcut that installer may have made. -->
+    <!-- The desktop shortcut this fork's installer may have made. -->
     <Property Id="DESKTOPSHORTCUT">
       <DirectorySearch Id="Desktop" Path="[DesktopFolder]" Depth="0">
-        <FileSearch Id="DesktopShortcut" Name="ZapFast.lnk" />
+        <FileSearch Id="DesktopShortcut" Name="ZapFast Transcribe.lnk" />
       </DirectorySearch>
     </Property>
     <!--
@@ -90,13 +90,13 @@
       <RegistrySearch Id="MachineWhatsAppVerb" Root="HKLM"
         Key="Software\Classes\whatsapp\shell" Type="raw" />
     </Property>
-    <!-- The command the install this one replaces registered for whatsapp: links. -->
+    <!-- The command this fork previously registered for whatsapp: links. -->
     <SetProperty Id="OURWHATSAPPHANDLER" After="AppSearch" Sequence="both"
       Value="&quot;[ZAPFASTFOLDER]zapfast.exe&quot; &quot;%1&quot;" Condition="ZAPFASTFOLDER" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="ZapFast" />
+        <Directory Id="INSTALLFOLDER" Name="ZapFast Transcribe" />
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
@@ -114,7 +114,7 @@
         <!-- The updater's sign that this copy came from an installer. -->
         <File Id="InstallerMarker" Name="zapfast-installer.txt"
           Source="$(SourceDir)\zapfast-installer.txt" KeyPath="no" />
-        <RegistryValue Root="HKCU" Key="Software\ZapFast"
+        <RegistryValue Root="HKCU" Key="Software\ZapFastTranscribe"
           Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
       </Component>
@@ -122,7 +122,7 @@
         <File Id="Readme" Name="README.md" Source="$(SourceDir)\README.md" KeyPath="no" />
         <File Id="License" Name="LICENSE" Source="$(SourceDir)\LICENSE" KeyPath="no" />
         <File Id="Notices" Name="THIRD-PARTY-NOTICES.md" Source="$(SourceDir)\THIRD-PARTY-NOTICES.md" KeyPath="no" />
-        <RegistryValue Root="HKCU" Key="Software\ZapFast"
+        <RegistryValue Root="HKCU" Key="Software\ZapFastTranscribe"
           Name="Documents" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <!--
@@ -142,11 +142,11 @@
           Type="string" Value="&quot;[#ZapFastExe]&quot;,0" />
         <RegistryValue Root="HKCU" Key="Software\Classes\whatsapp\shell\open\command"
           Type="string" Value="&quot;[#ZapFastExe]&quot; &quot;%1&quot;" />
-        <RegistryValue Root="HKCU" Key="Software\ZapFast"
+        <RegistryValue Root="HKCU" Key="Software\ZapFastTranscribe"
           Name="WhatsAppLinks" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <!--
-        Taking over an Inno Setup install: its uninstaller and Settings > Apps
+      Taking over this fork's Inno Setup install: its uninstaller and Settings > Apps
         entry go, and never run, because they would delete these files. The
         fastsapp.exe copy Inno kept for updaters up to 0.16.5 goes too: those
         updaters only run the setup program, and ZapFast deletes the copy itself.
@@ -156,36 +156,36 @@
         <RemoveFile Id="LegacyExe" Name="fastsapp.exe" On="install" />
         <RemoveRegistryKey Root="HKCU" Action="removeOnInstall"
           Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\{F2512314-384A-4002-9933-AB840FD01639}_is1" />
-        <RegistryValue Root="HKCU" Key="Software\ZapFast"
+        <RegistryValue Root="HKCU" Key="Software\ZapFastTranscribe"
           Name="TookOverInno" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
     <ComponentGroup Id="Shortcuts">
       <Component Id="StartMenuShortcut" Guid="{077A8562-A258-4D3E-9952-2C20FA0ED066}" Directory="ProgramMenuFolder">
-        <Shortcut Id="ZapFastShortcut" Name="ZapFast"
+        <Shortcut Id="ZapFastShortcut" Name="ZapFast Transcribe"
           Description="WhatsApp, native and fast"
           Target="[#ZapFastExe]" WorkingDirectory="INSTALLFOLDER">
           <!-- Ties notifications and the taskbar to this shortcut. -->
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="me.paolino.zapfast" />
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="me.paolino.zapfast.transcribe" />
         </Shortcut>
         <!-- The shortcuts from before the rename. -->
         <RemoveFile Id="LegacyStartMenuShortcut" Name="FastsApp.lnk" On="install" />
-        <RegistryValue Root="HKCU" Key="Software\ZapFast"
+        <RegistryValue Root="HKCU" Key="Software\ZapFastTranscribe"
           Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <Component Id="DesktopShortcut" Guid="{2035F90C-2AC1-4A8B-8978-49E37F53C499}" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT">
-        <Shortcut Id="DesktopZapFastShortcut" Name="ZapFast"
+        <Shortcut Id="DesktopZapFastShortcut" Name="ZapFast Transcribe"
           Target="[#ZapFastExe]" WorkingDirectory="INSTALLFOLDER">
-          <ShortcutProperty Key="System.AppUserModel.ID" Value="me.paolino.zapfast" />
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="me.paolino.zapfast.transcribe" />
         </Shortcut>
         <RemoveFile Id="LegacyDesktopShortcut" Name="FastsApp.lnk" On="install" />
-        <RegistryValue Root="HKCU" Key="Software\ZapFast"
+        <RegistryValue Root="HKCU" Key="Software\ZapFastTranscribe"
           Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
-    <Feature Id="Main" Title="ZapFast" AllowAbsent="no">
+    <Feature Id="Main" Title="ZapFast Transcribe" AllowAbsent="no">
       <ComponentGroupRef Id="Program" />
       <ComponentGroupRef Id="Shortcuts" />
     </Feature>

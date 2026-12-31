@@ -15,10 +15,10 @@ $root = Join-Path $env:RUNNER_TEMP "zapfast-installer-test"
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $root | Out-Null
 
-$innoKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{F2512314-384A-4002-9933-AB840FD01639}_is1"
-$startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "ZapFast.lnk"
-$desktop = Join-Path ([Environment]::GetFolderPath("Desktop")) "ZapFast.lnk"
-$defaultFolder = Join-Path $env:LOCALAPPDATA "Programs\ZapFast"
+$innoKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C3A7AAE5-9449-48CC-9BED-BB1E71230C94}_is1"
+$startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "ZapFast Transcribe.lnk"
+$desktop = Join-Path ([Environment]::GetFolderPath("Desktop")) "ZapFast Transcribe.lnk"
+$defaultFolder = Join-Path $env:LOCALAPPDATA "Programs\ZapFast Transcribe"
 
 # A whatsapp: registration this machine already has, for the user or for all
 # users, is set aside while the test runs and put back when it ends, passing
@@ -127,7 +127,7 @@ function Opens($folder) {
 function Entries {
   $installer = New-Object -ComObject WindowsInstaller.Installer
   $products = $installer.GetType().InvokeMember("RelatedProducts", "GetProperty", $null, $installer,
-    @("{AC7FEAEC-54FA-4A71-95A5-532EE484B6A9}"))
+    @("{B5D861E5-BA8E-47D0-9C19-65AEBF71C948}"))
   $count = @($products).Count
   if (Test-Path $innoKey) { $count += 1 }
   $count

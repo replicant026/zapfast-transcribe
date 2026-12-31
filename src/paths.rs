@@ -20,15 +20,15 @@ pub struct AppDirs {
 
 impl AppDirs {
     pub fn discover() -> Self {
-        match Self::of("zapfast") {
+        match Self::of("zapfast-transcribe") {
             Some(dirs) => dirs,
             None => {
                 let fallback = std::env::current_dir().unwrap_or_default();
                 Self {
-                    config: fallback.join("zapfast-config"),
-                    state: fallback.join("zapfast-state"),
-                    cache: fallback.join("zapfast-cache"),
-                    runtime: fallback.join("zapfast-run"),
+                    config: fallback.join("zapfast-transcribe-config"),
+                    state: fallback.join("zapfast-transcribe-state"),
+                    cache: fallback.join("zapfast-transcribe-cache"),
+                    runtime: fallback.join("zapfast-transcribe-run"),
                 }
             }
         }
@@ -56,9 +56,10 @@ impl AppDirs {
             if let Some(old) = Self::of(name) {
                 self.adopt(&old)?;
             }
-            if let (Some(from), Some(to)) =
-                (eframe::storage_dir(name), eframe::storage_dir("zapfast"))
-            {
+            if let (Some(from), Some(to)) = (
+                eframe::storage_dir(name),
+                eframe::storage_dir("zapfast-transcribe"),
+            ) {
                 adopt_directory(&from, &to)?;
             }
         }

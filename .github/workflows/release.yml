@@ -113,16 +113,14 @@ jobs:
       # No compiler cache: published binaries never build from outputs
       # restored from an Actions cache.
       - run: cargo build --locked --release --target ${{ matrix.target }}
-        # Keep both Windows packages usable without an administrator-installed
-        # VC redistributable. --target keeps this flag off host proc macros.
-        env:
-          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
       - name: Check Windows runtime dependencies
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           ./packaging/windows/test-runtime-check.ps1
-          ./packaging/windows/check-runtime.ps1 -Binary target/${{ matrix.target }}/release/zapfast.exe
+          $binary = "target/${{ matrix.target }}/release/zapfast.exe"
+          ./packaging/windows/bundle-runtime.ps1 -Binary $binary -Destination "target/${{ matrix.target }}/release"
+          ./packaging/windows/check-runtime.ps1 -Binary $binary -RuntimeDirectory "target/${{ matrix.target }}/release"
 
       # native-packages signs the Windows code (native-packages.yaml,
       # windows.signing) through the Azure CLI sign-in below, once the
@@ -155,6 +153,7 @@ jobs:
           mkdir -p "dist/$name"
           if [ "${{ runner.os }}" = "Windows" ]; then
             cp "target/${{ matrix.target }}/release/zapfast.exe" "dist/$name/"
+            cp target/${{ matrix.target }}/release/*.dll "dist/$name/"
           else
             cp "target/${{ matrix.target }}/release/zapfast" "dist/$name/"
           fi
@@ -187,7 +186,8 @@ jobs:
           $target = "${{ matrix.target }}"
           $payload = "dist\windows-input-$target"
           New-Item -ItemType Directory -Force $payload | Out-Null
-          Copy-Item "target\$target\release\zapfast.exe", README.md, LICENSE, THIRD-PARTY-NOTICES.md, `
+          Copy-Item "target\$target\release\zapfast.exe", "target\$target\release\*.dll", `
+            README.md, LICENSE, THIRD-PARTY-NOTICES.md, `
             packaging\windows\zapfast-installer.txt $payload
           $packageTarget = "windows-amd64"
           $version = $env:RELEASE_TAG.TrimStart("v")

@@ -3,7 +3,8 @@
 # cannot detect a release that fails on a clean Windows installation.
 param(
   [Parameter(Mandatory)][string]$Binary,
-  [string]$Dumpbin
+  [string]$Dumpbin,
+  [string]$RuntimeDirectory = (Split-Path -Parent $Binary)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,11 +33,18 @@ $imports = @($output | ForEach-Object {
 })
 if ($imports.Count -eq 0) { throw "No DLL imports found in dumpbin output for $Binary" }
 # The Universal CRT and legacy msvcrt.dll are Windows components. Versioned
-# Visual C++ runtimes are not: neither the ZIP nor the per-user MSI supplies them.
+# Visual C++ runtimes must be present beside the binary and in both packages.
 $runtime = @($imports | Where-Object {
   $_ -match '^(vcruntime|msvcp|msvcr|concrt|vccorlib|vcomp)\d[^\s]*\.dll$'
 })
-if ($runtime.Count) {
-  throw "${Binary} requires Visual C++ runtime DLLs: $($runtime -join ', '). Build with -C target-feature=+crt-static."
+$missing = @($runtime | Where-Object {
+  -not (Test-Path -LiteralPath (Join-Path $RuntimeDirectory $_) -PathType Leaf)
+})
+if ($missing.Count) {
+  throw "${Binary} requires Visual C++ runtime DLLs missing from ${RuntimeDirectory}: $($missing -join ', ')."
 }
-Write-Output "PASS: $Binary has no Visual C++ runtime DLL imports."
+if ($runtime.Count) {
+  Write-Output "PASS: $Binary has bundled Visual C++ runtime DLLs: $($runtime -join ', ')."
+} else {
+  Write-Output "PASS: $Binary has no Visual C++ runtime DLL imports."
+}

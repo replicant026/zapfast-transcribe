@@ -5,12 +5,13 @@ function Invoke-TestDumpbin {
   $global:LASTEXITCODE = $global:ZapRuntimeTestExit
   $global:ZapRuntimeTestOutput
 }
-function Check($name, $output, $exitCode, $expectedError) {
+function Check($name, $output, $exitCode, $expectedError, $runtimeDirectory = $PSScriptRoot) {
   $global:ZapRuntimeTestOutput = $output
   $global:ZapRuntimeTestExit = $exitCode
   $failure = $null
   try {
-    & $checker -Binary $PSCommandPath -Dumpbin Invoke-TestDumpbin | Out-Null
+    & $checker -Binary $PSCommandPath -Dumpbin Invoke-TestDumpbin `
+      -RuntimeDirectory $runtimeDirectory | Out-Null
   } catch { $failure = $_.Exception.Message }
   if ($expectedError) {
     if (-not $failure -or $failure -notlike "*$expectedError*") {
@@ -28,6 +29,14 @@ foreach ($runtime in @('VCRUNTIME140.dll', 'vcruntime140_1.dll', 'MSVCP140.dll',
 }
 Check 'Delay-loaded runtime' @('  Image has the following dependencies:', '    KERNEL32.dll',
   '  Image has the following delay load dependencies:', '    VCRUNTIME140.dll') 0 'requires Visual C++ runtime DLLs'
+$runtimeDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $runtimeDirectory | Out-Null
+try {
+  Set-Content -LiteralPath (Join-Path $runtimeDirectory 'VCRUNTIME140.dll') -Value 'test fixture'
+  Check 'Bundled runtime' @('    KERNEL32.dll', '    VCRUNTIME140.dll') 0 $null $runtimeDirectory
+} finally {
+  Remove-Item -LiteralPath $runtimeDirectory -Recurse -Force
+}
 Check 'Tool failure' @('    KERNEL32.dll') 1 'dumpbin failed'
 Check 'Unexpected tool output' @('File Type: EXECUTABLE IMAGE') 0 'No DLL imports found'
 try {

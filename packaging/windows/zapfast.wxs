@@ -109,6 +109,8 @@
 
     <!-- Per-user components use an HKCU value as their key path. -->
     <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
+      <!-- Bundled DLL dependencies, including the versioned VC runtime. -->
+      <Files Include="$(SourceDir)\*.dll" />
       <Component Id="Program" Guid="{9068E83C-D2FA-4BF5-BD2B-996F56B1677C}">
         <File Id="ZapFastExe" Name="zapfast.exe" Source="$(SourceDir)\zapfast.exe" KeyPath="no" />
         <!-- The updater's sign that this copy came from an installer. -->
